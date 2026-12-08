@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -76,7 +76,33 @@ CREATE TABLE IF NOT EXISTS responses (
     created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (impression, item, event)
 );
+-- 报名域：一条去重后的报名意向。(学员, 课程, 意向层级) 唯一，
+-- 因此同一学员对同一课程的重复搜索、晚到回执或重试都不会抬高需求。
+CREATE TABLE IF NOT EXISTS enrollment_receipts (
+    learner_id TEXT NOT NULL,
+    course_id TEXT NOT NULL,
+    intent TEXT NOT NULL CHECK(intent IN ('confirmed','pending')),
+    observed_at TEXT NOT NULL,
+    created_event INTEGER NOT NULL,
+    PRIMARY KEY (learner_id, course_id, intent)
+) WITHOUT ROWID;
+-- 旧观测来源（例如把重复搜索次数当需求的历史报表）。仅留痕比对，绝不参与正式计数。
+CREATE TABLE IF NOT EXISTS legacy_observations (
+    course_id TEXT PRIMARY KEY,
+    raw_hits INTEGER NOT NULL,
+    note TEXT NOT NULL
+) WITHOUT ROWID;
+-- 一次工位加位分配的留痕，便于事后复核 4 席去向与依据。
+CREATE TABLE IF NOT EXISTS seat_allocations (
+    allocation_no INTEGER NOT NULL,
+    course_id TEXT NOT NULL,
+    seats INTEGER NOT NULL,
+    rank_basis TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    PRIMARY KEY (allocation_no, course_id)
+) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);
 CREATE INDEX IF NOT EXISTS journal_generation ON journal(generation, event DESC);
+CREATE INDEX IF NOT EXISTS enrollment_course ON enrollment_receipts(course_id, intent);
 """

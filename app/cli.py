@@ -51,6 +51,10 @@ def command_handler(args, service, actor):
         return {"events": service.events(actor, args.after)}
     if command == "measurements":
         return service.measurements(actor, args.generation)
+    if command == "seat-report":
+        return service.seat_report(actor, args.seats)
+    if command == "allocations":
+        return service.allocation_history(actor)
     body = input_file(args.input)
     if command == "search":
         return service.search(actor, body, args.observe)
@@ -58,6 +62,14 @@ def command_handler(args, service, actor):
         return service.preview(actor, body)
     if command == "feedback":
         return service.add_feedback(actor, body)
+    if command == "enroll":
+        return service.ingest_enrollment(actor, body, args.key)
+    if command == "legacy":
+        return service.record_legacy(actor, body)
+    if command == "commit-seats":
+        return service.commit_seats(actor, body, args.key)
+    if command == "switch-version":
+        return service.switch_version(actor, body, args.key, args.inject_failure)
     return service.edit(actor, command, body, args.key)
 
 

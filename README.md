@@ -18,6 +18,24 @@ python3 -m unittest
 
 正常样例首条结果为 `cnc-demo`。异常样例命令报告结构化输入错误。
 
+## 报名回执与工位加位
+
+回执按 `(学员, 课程, 意向)` 去重，重复搜索、晚到回执和同键重试都不重复计数；旧观测的搜索次数只留痕、不参与排序。
+4 个新工位先接住确认学员，再覆盖待确认意向，每一席都带可复核依据。
+
+```sh
+python3 -m app --role editor --actor desk enroll examples/enrollment.json --key enroll-1
+python3 -m app --role editor --actor desk legacy examples/legacy-observation.json
+python3 -m app --role editor --actor desk seat-report --seats 4
+python3 -m app --role publisher --actor pub commit-seats examples/commit-seats.json --key seats-1
+python3 -m app --role publisher --actor pub allocations
+# 演练换版失败保留旧版课册（generation 不变，审计留 switchover-failed）
+python3 -m app --role publisher --actor pub switch-version examples/switch-fail.json --key sw-1 --inject-failure
+# 20 万回执重跑基准：p95 ≤ 800ms、峰值内存 ≤ 256MiB
+python3 -I scripts/bench_enrollment.py
+```
+
+
 ## 业务流程
 
 - 09:00 教务导入数控基础与演示课节

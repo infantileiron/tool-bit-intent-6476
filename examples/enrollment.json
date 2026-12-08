@@ -1,0 +1,10 @@
+{
+  "receipts": [
+    {"learner_id": "wood-01", "course_id": "cnc-wood", "intent": "confirmed", "observed_at": "2026-12-08T09:00:00"},
+    {"learner_id": "wood-02", "course_id": "cnc-wood", "intent": "confirmed", "observed_at": "2026-12-08T09:01:00"},
+    {"learner_id": "intro-01", "course_id": "cnc-demo", "intent": "confirmed", "observed_at": "2026-12-08T09:02:00"},
+    {"learner_id": "fixture-01", "course_id": "cnc-fixture", "intent": "confirmed", "observed_at": "2026-12-08T09:03:00"},
+    {"learner_id": "fixture-01", "course_id": "cnc-fixture", "intent": "confirmed", "observed_at": "2026-12-08T09:03:30"},
+    {"learner_id": "fixture-pend-01", "course_id": "cnc-fixture", "intent": "pending", "observed_at": "2026-12-08T09:04:00"}
+  ]
+}

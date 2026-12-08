@@ -1,4 +1,5 @@
-from app import deltas, feedback, inventory, journal, observability, policies, release_checks, releases
+from app import deltas, enrollment, feedback, inventory, journal, observability, policies
+from app import release_checks, releases, seat_report, switchover
 from app.access import Actor
 from app.db import Store
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
@@ -75,6 +76,77 @@ class CatalogService:
         actor.require("feedback")
         with self.store.transaction(write=True) as db:
             return feedback.record(db, actor.name, payload)
+
+    def ingest_enrollment(self, actor, body, key):
+        """幂等摄入一批报名回执；同键重试读回原结果，重复回执不重复计数。"""
+        actor.require("edit")
+        body = object_value(body)
+        with self.store.transaction(write=True) as db:
+            def apply():
+                receipts = body.get("receipts")
+                if not isinstance(receipts, list):
+                    raise BusinessError("receipts must be an array")
+                event = journal.append(db, actor.name, "enrollment-receipts", None,
+                                       {"batch_size": len(receipts)})
+                result = enrollment.ingest_receipts(db, receipts, event)
+                journal.append(db, actor.name, "enrollment-receipts-summary", None,
+                               {"request_event": event, **result})
+                return result
+            return journal.once(db, actor.name, key, "enrollment-receipts", body, apply)
+
+    def record_legacy(self, actor, body):
+        actor.require("edit")
+        body = object_value(body)
+        with self.store.transaction(write=True) as db:
+            result = enrollment.record_legacy(db, body.get("course_id"), body.get("raw_hits"),
+                                              body.get("note", ""))
+            journal.append(db, actor.name, "legacy-observation", None, result)
+            return result
+
+    def seat_report(self, actor, seats):
+        actor.require("preview")
+        with self.store.transaction() as db:
+            return seat_report.build_report(db, seats)
+
+    def commit_seats(self, actor, body, key):
+        actor.require("publish")
+        body = object_value(body)
+        with self.store.transaction(write=True) as db:
+            def apply():
+                report = seat_report.build_report(db, integer(body.get("seats"), "seats", 1, 100_000))
+                number = seat_report.save_allocation(db, actor.name, report)
+                return {"allocation_no": number, **report}
+            return journal.once(db, actor.name, key, "seat-allocation", body, apply)
+
+    def allocation_history(self, actor):
+        actor.require("audit")
+        with self.store.transaction() as db:
+            return {"allocations": seat_report.saved_allocations(db)}
+
+    def switch_version(self, actor, body, key, inject_failure=False):
+        actor.require("publish")
+        body = object_value(body)
+        # 失败审计需要在回滚后仍可查，因此先在只读事务里确认旧版，再在写事务里
+        # 走 journal.once 的幂等闸门；真正故障时外层写事务回滚，旧版课册原样保留。
+        with self.store.transaction() as db:
+            before = releases.active(db)
+            if before is None:
+                raise BusinessError("Publish a catalog before switching versions")
+            retained_generation = before["generation"]
+        try:
+            with self.store.transaction(write=True) as db:
+                def apply():
+                    return switchover.rehearse(db, actor, body, inject_failure=inject_failure)
+                return journal.once(db, actor.name, key, "switchover", body, apply)
+        except BaseException:
+            # 换版失败：用独立事务留证，确保"旧版保留"这件事本身可复核。
+            with self.store.transaction(write=True) as db:
+                still = releases.active(db)
+                journal.append(db, actor.name, "switchover-failed",
+                               retained_generation,
+                               {"retained_generation": still["generation"] if still else None,
+                                "inject_failure": bool(inject_failure or body.get("inject_failure"))})
+            raise
 
     def edit(self, actor, action, body, key):
         actor.require("publish" if action in {"publish", "rollback"} else

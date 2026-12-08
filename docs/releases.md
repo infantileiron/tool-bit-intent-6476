@@ -13,3 +13,17 @@
 可观察查询把命中结果挂到当时的 generation。回执只接受实际曝光的条目及同一身份，重复事件计一次。
 
 如果导入草稿或回滚后的在线成员范围与输入不一致，业务操作返回版本冲突。发布员明确发布后，业务操作才会继续。
+
+## 换版与报名加位
+
+换版（`switch-version`）复用同一套 CAS 与原子发布：在一个写事务内完成策略/快照预检并把 live 指针切到新 generation。
+预检不通过或显式 `inject_failure` 时，事务整体回滚，release_documents 与 live 均不变，旧版课册继续在线；
+失败由独立事务写入 `switchover-failed` 审计，避免回滚把审计也带走。同 Idempotency-Key 重放读回原结果，不产生重复版本。
+
+报名回执按 `(learner_id, course_id, intent)` 唯一去重，晚到回执与重试命中 `INSERT OR IGNORE` 不会重复计数。
+工位加位报表只读去重后的数据：确认层优先于待确认层，同层按去重人数降序、课程 ID 升序逐轮分配，
+每一席都在 `steps` 留痕；旧观测的搜索次数排名只作对照，不参与分配。提交后写入 `seat_allocations` 与审计，可事后复核。
+
+20 万回执重跑基准见 `scripts/bench_enrollment.py`（用 `python3 -I` 运行）：报表 p95 与峰值内存阈值分别为
+800 毫秒与 256 MiB，基准输出同时给出实测值与是否达标。
+

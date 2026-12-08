@@ -118,6 +118,28 @@
         "tests/test_domain.py::ClassroomTests.test_seat_update_reopens",
         "tests/test_domain.py::ClassroomTests.test_duplicate_attribute_rejected"
       ]
+    },
+    {
+      "name": "报名回执去重与工位加位",
+      "paths": [
+        "app/enrollment.py",
+        "app/allocation.py",
+        "app/seat_report.py",
+        "app/switchover.py"
+      ],
+      "tests": [
+        "tests/test_allocation.py::AllocationRuleTests.test_confirmed_students_get_seats_before_pending_interest",
+        "tests/test_allocation.py::AllocationRuleTests.test_legacy_observation_rank_is_recorded_but_never_drives_allocation",
+        "tests/test_allocation.py::AllocationRuleTests.test_pending_interest_is_covered_only_after_all_confirmed_seated",
+        "tests/test_allocation.py::AllocationRuleTests.test_ties_break_deterministically_by_course_id",
+        "tests/test_enrollment.py::EnrollmentTests.test_duplicate_search_and_late_retry_count_once",
+        "tests/test_enrollment.py::EnrollmentTests.test_idempotency_key_replays_same_result_and_does_not_double_count",
+        "tests/test_enrollment.py::EnrollmentTests.test_report_matches_the_brief_and_persists_audit_trail",
+        "tests/test_enrollment.py::SwitchoverTests.test_failed_switch_keeps_old_catalog_live",
+        "tests/test_enrollment.py::SwitchoverTests.test_successful_switch_advances_generation_and_is_replayable",
+        "tests/test_enrollment_http.py::EnrollmentHttpTests.test_enroll_dedupes_and_report_ranks_correctly",
+        "tests/test_enrollment_http.py::EnrollmentHttpTests.test_failed_switch_keeps_old_generation"
+      ]
     }
   ],
   "pitfalls": [
@@ -156,6 +178,18 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "把同一学员的重复搜索次数当需求，导致旧观测把夹具排第一、确认学员无位",
+      "test": "tests/test_enrollment.py::EnrollmentTests.test_duplicate_search_and_late_retry_count_once"
+    },
+    {
+      "risk": "待确认意向在确认学员之前抢位，或加位结果不可重放无法复核",
+      "test": "tests/test_allocation.py::AllocationRuleTests.test_confirmed_students_get_seats_before_pending_interest"
+    },
+    {
+      "risk": "换版写入失败却切了 live 指针，旧版课册无法保留",
+      "test": "tests/test_enrollment.py::SwitchoverTests.test_failed_switch_keeps_old_catalog_live"
     }
   ]
 }

@@ -55,6 +55,10 @@ def dispatch_get(service, actor, path, query):
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
         return service.measurements(actor, query_integer(query, "generation"))
+    if path == "/v1/seat-report":
+        return service.seat_report(actor, query_integer(query, "seats", 4))
+    if path == "/v1/allocations":
+        return service.allocation_history(actor)
     raise Missing("No such endpoint")
 
 
@@ -65,6 +69,14 @@ def dispatch_post(service, actor, path, payload, key):
         return service.preview(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
+    if path == "/v1/enroll":
+        return service.ingest_enrollment(actor, payload, key)
+    if path == "/v1/legacy":
+        return service.record_legacy(actor, payload)
+    if path == "/v1/commit-seats":
+        return service.commit_seats(actor, payload, key)
+    if path == "/v1/switch-version":
+        return service.switch_version(actor, payload, key, bool(payload.get("inject_failure", False)))
     commands = {"ingest", "stage", "publish", "rollback", "operate"}
     prefix = "/v1/"
     if path.startswith(prefix) and path[len(prefix):] in commands:
